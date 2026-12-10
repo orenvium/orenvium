@@ -84,6 +84,11 @@ struct Params {
     bool fRandomXPoW{false};
     int nRandomXEpoch{2048};
     int nRandomXLag{64};
+    /** Orenvium LWMA-1 (Zawy) per-block difficulty adjustment. Suited to a CPU
+     *  RandomX chain with volatile hashrate: it keeps the 120s target without the
+     *  multi-week stalls Bitcoin's 2016-block retarget would cause on a small net. */
+    bool fLWMA{false};
+    int64_t nLWMAWindow{90};
     /**
      * Hashes of blocks that
      * - are known to be consensus valid, and
