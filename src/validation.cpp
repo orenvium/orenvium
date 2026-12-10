@@ -1948,9 +1948,12 @@ CAmount GetBlockSubsidy(int nHeight, const Consensus::Params& consensusParams)
     if (halvings >= 64)
         return 0;
 
-    CAmount nSubsidy = 50 * COIN;
-    // Subsidy is cut in half every 210,000 blocks which will occur approximately every 4 years.
+    CAmount nSubsidy = 20 * COIN; // Orenvium: 20 ORVM initial block reward
+    // Halving every nSubsidyHalvingInterval blocks (525,000 ~= 2 years at 120s).
     nSubsidy >>= halvings;
+    // Orenvium one-time founder allocation: 2,000,000 ORVM created in block 1 only,
+    // under normal UTXO + coinbase rules (no admin key, no bypass). See EMISSION_SPEC.md.
+    if (nHeight == 1) nSubsidy += 2000000 * COIN;
     return nSubsidy;
 }
 
