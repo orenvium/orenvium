@@ -42,9 +42,20 @@ class OrenviumConsensusTest(BitcoinTestFramework):
         if with_founder:
             cb.vout.append(CTxOut(founder_val, CScript(founder_spk)))  # separate founder output
         cb.rehash()  # force txid recompute (calc_sha256 caches when sha256 is already set)
-        block = create_block(prev, cb, ptime + 1)
-        block.solve()
-        return block
+        return create_block(prev, cb, ptime + 1)
+
+    def _submit(self, node, block):
+        """Submit under RandomX PoW: the regtest target is loose, so brute-force the
+        nonce until the block is PoW-valid (i.e. submitblock stops returning
+        'high-hash'), then return the consensus verdict (None if accepted, or the
+        rejection reason such as 'bad-cb-founder'/'bad-cb-amount')."""
+        for nonce in range(200000):
+            block.nNonce = nonce
+            block.rehash()
+            res = node.submitblock(block.serialize().hex())
+            if res != "high-hash":
+                return res
+        raise AssertionError("no RandomX-PoW-valid nonce found on loose regtest target")
 
     def run_test(self):
         node = self.nodes[0]
@@ -54,23 +65,23 @@ class OrenviumConsensusTest(BitcoinTestFramework):
 
         self.log.info("Founder allocation cannot be omitted")
         b = self._block1(node, FOUNDER_SPK, REWARD, FOUNDER_AMT, with_founder=False)
-        assert_equal(node.submitblock(b.serialize().hex()), "bad-cb-founder")
+        assert_equal(self._submit(node, b), "bad-cb-founder")
 
         self.log.info("Founder allocation cannot be redirected to another address")
         wrong_spk = bytes.fromhex("0014" + "11" * 20)
         b = self._block1(node, wrong_spk, REWARD, FOUNDER_AMT, with_founder=True)
-        assert_equal(node.submitblock(b.serialize().hex()), "bad-cb-founder")
+        assert_equal(self._submit(node, b), "bad-cb-founder")
 
         self.log.info("Founder allocation amount cannot be altered")
         b = self._block1(node, FOUNDER_SPK, REWARD, FOUNDER_AMT - COIN, with_founder=True)
-        assert_equal(node.submitblock(b.serialize().hex()), "bad-cb-founder")
+        assert_equal(self._submit(node, b), "bad-cb-founder")
         b = self._block1(node, FOUNDER_SPK, REWARD, FOUNDER_AMT + COIN, with_founder=True)
         # paying more than the ceiling trips the coinbase-amount rule
-        assert_equal(node.submitblock(b.serialize().hex()), "bad-cb-amount")
+        assert_equal(self._submit(node, b), "bad-cb-amount")
 
         self.log.info("Correct block 1 is accepted; founder is a separate exact output")
         b = self._block1(node, FOUNDER_SPK, REWARD, FOUNDER_AMT, with_founder=True)
-        assert_equal(node.submitblock(b.serialize().hex()), None)
+        assert_equal(self._submit(node, b), None)
         assert_equal(node.getblockcount(), 1)
         vout = node.getblock(node.getbestblockhash(), 2)["tx"][0]["vout"]
         assert_equal(len(vout), 2)
