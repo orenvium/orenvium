@@ -102,6 +102,10 @@ public:
     bool IsTestChain() const { return m_chain_type != ChainType::MAIN; }
     /** If this chain allows time to be mocked */
     bool IsMockableChain() const { return m_is_mockable_chain; }
+    /** Orenvium: mainnet stays launch-locked (node refuses to start on main)
+     *  independently of the founder allocation, until an independent security
+     *  audit is complete and this is flipped off in a deliberate mainnet release. */
+    bool IsLaunchLocked() const { return m_launch_locked; }
     uint64_t PruneAfterHeight() const { return nPruneAfterHeight; }
     /** Minimum free space (in GB) needed for data directory */
     uint64_t AssumedBlockchainSize() const { return m_assumed_blockchain_size; }
@@ -181,6 +185,7 @@ protected:
     std::vector<uint8_t> vFixedSeeds;
     bool fDefaultConsistencyChecks;
     bool m_is_mockable_chain;
+    bool m_launch_locked{false}; //!< Orenvium: mainnet release lock (audit gate)
     CCheckpointData checkpointData;
     std::vector<AssumeutxoData> m_assumeutxo_data;
     ChainTxData chainTxData;

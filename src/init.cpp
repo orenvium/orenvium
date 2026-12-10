@@ -902,11 +902,12 @@ bool AppInitParameterInteraction(const ArgsManager& args)
     // release). This refuses to start a mainnet node from any testnet/pre-release
     // build, enforcing "no mainnet before launch" at the binary level.
     if (chainparams.GetChainType() == ChainType::MAIN &&
-        chainparams.GetConsensus().nFounderAllocation == 0) {
-        return InitError(_("Orenvium mainnet is not launched yet: the founder allocation "
-                           "address has not been finalised in this build. Run with -testnet "
-                           "or -regtest. Mainnet will be enabled only in a signed mainnet "
-                           "release after the founder address and independent audit are in place."));
+        (chainparams.IsLaunchLocked() || chainparams.GetConsensus().nFounderAllocation == 0)) {
+        return InitError(_("Orenvium mainnet is not launched yet. This build is launch-locked: "
+                           "mainnet starts only in a signed release made AFTER (a) the founder "
+                           "allocation address is finalised and (b) the independent security audit "
+                           "is complete. Pinning the founder address alone does not unlock mainnet. "
+                           "Run with -testnet or -regtest."));
     }
 
     // ********************************************************* Step 2: parameter interactions

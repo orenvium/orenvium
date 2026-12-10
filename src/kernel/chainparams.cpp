@@ -138,6 +138,12 @@ public:
         m_assumed_blockchain_size = 1;
         m_assumed_chain_state_size = 1;
 
+        // Orenvium: mainnet release lock (independent of the founder allocation).
+        // Pinning the founder address does NOT by itself unlock mainnet; this stays
+        // true until an independent security audit is complete and it is flipped off
+        // in a deliberate, signed mainnet release.
+        m_launch_locked = true;
+
         // Orenvium independent mainnet genesis (RandomX; see tools/genesis). The
         // founder allocation stays 0 until the real offline founder address is pinned.
         genesis = CreateGenesisBlock("Orenvium 2026 Built to Outlast Generations",
