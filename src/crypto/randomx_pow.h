@@ -1,0 +1,23 @@
+// Copyright (c) 2026 The Orenvium developers
+// Distributed under the MIT software license.
+#ifndef BITCOIN_CRYPTO_RANDOMX_POW_H
+#define BITCOIN_CRYPTO_RANDOMX_POW_H
+
+#include <cstddef>
+
+// Orenvium RandomX proof-of-work hash, light (verification) mode.
+//
+// Initialises a RandomX cache keyed by `seed` (the epoch seed hash) and hashes
+// `input` (the 80-byte block header), writing 32 bytes to `out`. The resulting
+// hash is independent of JIT/interpreter mode, so validators and miners agree.
+//
+// EXPERIMENTAL: this is the RandomX building block for the orenvium-randomx
+// branch. It is NOT yet wired into CheckProofOfWork. It allocates and frees a
+// cache + VM on every call, which is correct but slow; consensus validation
+// must go through a VM manager that caches one VM per epoch seed. RandomX PoW
+// requires independent security review before any mainnet use.
+void OrvmRandomXHashLight(const unsigned char* seed, size_t seed_len,
+                          const unsigned char* input, size_t input_len,
+                          unsigned char out[32]);
+
+#endif // BITCOIN_CRYPTO_RANDOMX_POW_H
