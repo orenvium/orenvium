@@ -31,7 +31,7 @@ target_link_libraries(bitcoin_crypto
 # shortcut: hard-coded local vendor paths; swap for add_subdirectory/find_package
 # when RandomX is vendored into the build tree for release packaging.
 set(ORVM_RANDOMX_DIR "C:/Users/TOP TEK/Orenvium/vendor/RandomX")
-target_sources(bitcoin_crypto PRIVATE randomx_pow.cpp)
+target_sources(bitcoin_crypto PRIVATE randomx_pow.cpp randomx_miner.cpp)
 target_include_directories(bitcoin_crypto PRIVATE "${ORVM_RANDOMX_DIR}/src")
 target_link_libraries(bitcoin_crypto PUBLIC "${ORVM_RANDOMX_DIR}/build/randomx.lib" Advapi32)
 
