@@ -162,6 +162,13 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     coinbaseTx.vout.resize(1);
     coinbaseTx.vout[0].scriptPubKey = m_options.coinbase_output_script;
     coinbaseTx.vout[0].nValue = nFees + GetBlockSubsidy(nHeight, chainparams.GetConsensus());
+    // Orenvium: add the one-time founder allocation as a separate coinbase output to the
+    // consensus-fixed founder script (ConnectBlock rejects any block that omits it).
+    const CAmount founderPayout = GetFounderPayout(nHeight, chainparams.GetConsensus());
+    if (founderPayout > 0) {
+        const Consensus::Params& cp = chainparams.GetConsensus();
+        coinbaseTx.vout.emplace_back(founderPayout, CScript(cp.founderScript.begin(), cp.founderScript.end()));
+    }
     coinbaseTx.vin[0].scriptSig = CScript() << nHeight << OP_0;
     pblock->vtx[0] = MakeTransactionRef(std::move(coinbaseTx));
     pblocktemplate->vchCoinbaseCommitment = m_chainstate.m_chainman.GenerateCoinbaseCommitment(*pblock, pindexPrev);

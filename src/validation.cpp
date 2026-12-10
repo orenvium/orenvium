@@ -1951,10 +1951,19 @@ CAmount GetBlockSubsidy(int nHeight, const Consensus::Params& consensusParams)
     CAmount nSubsidy = 20 * COIN; // Orenvium: 20 ORVM initial block reward
     // Halving every nSubsidyHalvingInterval blocks (525,000 ~= 2 years at 120s).
     nSubsidy >>= halvings;
-    // Orenvium one-time founder allocation: 2,000,000 ORVM created in block 1 only,
-    // under normal UTXO + coinbase rules (no admin key, no bypass). See EMISSION_SPEC.md.
-    if (nHeight == 1) nSubsidy += 2000000 * COIN;
     return nSubsidy;
+}
+
+CAmount GetFounderPayout(int nHeight, const Consensus::Params& consensusParams)
+{
+    // Orenvium one-time founder allocation: paid only in the block at
+    // nFounderAllocationHeight, as its own coinbase output to consensusParams.founderScript
+    // (enforced by ConnectBlock). No admin key, no time-lock. 0 disables it (e.g. mainnet
+    // until the offline-generated founder address is configured).
+    if (consensusParams.nFounderAllocation > 0 && nHeight == consensusParams.nFounderAllocationHeight) {
+        return consensusParams.nFounderAllocation;
+    }
+    return 0;
 }
 
 CoinsViews::CoinsViews(DBParams db_params, CoinsViewOptions options)
@@ -2711,10 +2720,25 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
              Ticks<SecondsDouble>(m_chainman.time_connect),
              Ticks<MillisecondsDouble>(m_chainman.time_connect) / m_chainman.num_blocks_total);
 
-    CAmount blockReward = nFees + GetBlockSubsidy(pindex->nHeight, params.GetConsensus());
+    const CAmount founderPayout = GetFounderPayout(pindex->nHeight, params.GetConsensus());
+    CAmount blockReward = nFees + GetBlockSubsidy(pindex->nHeight, params.GetConsensus()) + founderPayout;
     if (block.vtx[0]->GetValueOut() > blockReward && state.IsValid()) {
         state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cb-amount",
                       strprintf("coinbase pays too much (actual=%d vs limit=%d)", block.vtx[0]->GetValueOut(), blockReward));
+    }
+    // Orenvium: the founder allocation must be paid as its own coinbase output, of the exact
+    // amount, to the consensus-fixed founder script. A block that omits it or sends it
+    // elsewhere is invalid on every node, so no miner can redirect the founder allocation.
+    if (founderPayout > 0 && state.IsValid()) {
+        const CScript founderScript(params.GetConsensus().founderScript.begin(), params.GetConsensus().founderScript.end());
+        bool paid = false;
+        for (const CTxOut& out : block.vtx[0]->vout) {
+            if (out.nValue == founderPayout && out.scriptPubKey == founderScript) { paid = true; break; }
+        }
+        if (!paid) {
+            state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cb-founder",
+                          "coinbase does not pay the founder allocation to the required script");
+        }
     }
 
     auto parallel_result = control.Complete();

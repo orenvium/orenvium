@@ -6,6 +6,7 @@
 #ifndef BITCOIN_CONSENSUS_PARAMS_H
 #define BITCOIN_CONSENSUS_PARAMS_H
 
+#include <consensus/amount.h>
 #include <uint256.h>
 
 #include <chrono>
@@ -74,6 +75,10 @@ struct BIP9Deployment {
 struct Params {
     uint256 hashGenesisBlock;
     int nSubsidyHalvingInterval;
+    /** Orenvium one-time founder allocation, enforced to founderScript. 0 disables it. */
+    CAmount nFounderAllocation{0};
+    int nFounderAllocationHeight{0};
+    std::vector<unsigned char> founderScript; //!< required scriptPubKey (serialized) for the founder output
     /**
      * Hashes of blocks that
      * - are known to be consensus valid, and

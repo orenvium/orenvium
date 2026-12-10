@@ -531,6 +531,10 @@ public:
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
         consensus.nSubsidyHalvingInterval = 150;
+        // Orenvium founder allocation (regtest TEST address; mainnet address generated offline).
+        consensus.nFounderAllocation = 2000000 * COIN;
+        consensus.nFounderAllocationHeight = 1;
+        consensus.founderScript = ParseHex("0014a84586364bc4e98078f8b5dfe69d922c6c7183d9");
         consensus.BIP34Height = 1; // Always active unless overridden
         consensus.BIP34Hash = uint256();
         consensus.BIP65Height = 1;  // Always active unless overridden
