@@ -718,6 +718,8 @@ static RPCHelpMan getblocktemplate()
                 {RPCResult::Type::NUM_TIME, "curtime", "current timestamp in " + UNIX_EPOCH_TIME + ". Adjusted for the proposed BIP94 timewarp rule."},
                 {RPCResult::Type::STR, "bits", "compressed target of next block"},
                 {RPCResult::Type::NUM, "height", "The height of the next block"},
+                {RPCResult::Type::STR_HEX, "rx_seedhash", /*optional=*/true, "Orenvium: RandomX epoch seed for the next block (RandomX chains only)"},
+                {RPCResult::Type::NUM, "rx_epoch", /*optional=*/true, "Orenvium: RandomX epoch length in blocks (RandomX chains only)"},
                 {RPCResult::Type::STR_HEX, "signet_challenge", /*optional=*/true, "Only on signet"},
                 {RPCResult::Type::STR_HEX, "default_witness_commitment", /*optional=*/true, "a valid witness commitment for the unmodified block template"},
             }},
@@ -1028,6 +1030,16 @@ static RPCHelpMan getblocktemplate()
     result.pushKV("curtime", block.GetBlockTime());
     result.pushKV("bits", strprintf("%08x", block.nBits));
     result.pushKV("height", (int64_t)(pindexPrev->nHeight+1));
+
+    // Orenvium: RandomX epoch seed for this height, so external miners know which
+    // seed to key RandomX with. PoW = RandomX(rx_seedhash, 80-byte header).
+    if (consensusParams.fRandomXPoW) {
+        const int orvm_h = pindexPrev->nHeight + 1;
+        const int orvm_sh = OrvmRandomXSeedHeight(orvm_h, consensusParams.nRandomXEpoch, consensusParams.nRandomXLag);
+        const CBlockIndex* orvm_anc = (orvm_sh > 0) ? pindexPrev->GetAncestor(orvm_sh) : nullptr;
+        result.pushKV("rx_seedhash", (orvm_anc ? orvm_anc->GetBlockHash() : consensusParams.hashGenesisBlock).GetHex());
+        result.pushKV("rx_epoch", consensusParams.nRandomXEpoch);
+    }
 
     if (consensusParams.signet_blocks) {
         result.pushKV("signet_challenge", HexStr(consensusParams.signet_challenge));
