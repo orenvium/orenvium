@@ -1,20 +1,41 @@
 # Security Policy
 
-## Supported Versions
+## Project status
 
-See our website for versions of Bitcoin Core that are currently supported with
-security updates: https://bitcoincore.org/en/lifecycle/#schedule
+Orenvium is currently a **public testnet**. Testnet coins carry no monetary
+value. A value-bearing mainnet will not be launched until an independent
+consensus and cryptography audit is complete and all mandatory security checks
+have passed.
 
-## Reporting a Vulnerability
+## Supported versions
 
-To report security issues send an email to security@bitcoincore.org (not for support).
+Security fixes are provided for the latest released version. See the
+[Releases](https://github.com/orenvium/orenvium/releases) page for the current
+version. Pre-release and testnet builds are provided for evaluation only.
 
-The following keys may be used to communicate sensitive information to developers:
+## Reporting a vulnerability
 
-| Name | Fingerprint |
-|------|-------------|
-| Pieter Wuille | 133E AC17 9436 F14A 5CF1  B794 860F EB80 4E66 9320 |
-| Michael Ford | E777 299F C265 DD04 7930  70EB 944D 35F9 AC3D B76A |
-| Ava Chow | 1528 1230 0785 C964 44D3  334D 1756 5732 E08E 5E41 |
+Please report security issues responsibly and privately. **Do not open a public
+issue for a security vulnerability.**
 
-You can import a key by running the following command with that individual’s fingerprint: `gpg --keyserver hkps://keys.openpgp.org --recv-keys "<fingerprint>"` Ensure that you put quotes around fingerprints containing spaces.
+- Email: `security@orenvium.org`
+- Alternatively, use GitHub's private "Report a vulnerability" feature on this
+  repository (Security → Advisories).
+
+Please include a description of the issue, the affected component and version,
+and steps to reproduce. We aim to acknowledge reports within a reasonable time
+and will coordinate a fix and disclosure timeline with you.
+
+## Scope
+
+In scope: consensus and validation logic, the RandomX proof-of-work integration,
+wallet handling, peer-to-peer networking, the node RPC surface, and the build and
+release pipeline. The explorer, public read-only API and website are
+conveniences and are not consensus authorities.
+
+## Heritage
+
+Orenvium is derived from the Bitcoin Core source code (MIT) and uses the RandomX
+proof-of-work algorithm by tevador (BSD). Vulnerabilities inherited from upstream
+should also be reported upstream where appropriate; we will track and apply
+relevant fixes.
