@@ -896,6 +896,19 @@ bool AppInitBasicSetup(const ArgsManager& args, std::atomic<int>& exit_status)
 bool AppInitParameterInteraction(const ArgsManager& args)
 {
     const CChainParams& chainparams = Params();
+
+    // Orenvium: mainnet is launch-blocked until the offline-generated founder
+    // address is pinned (nFounderAllocation becomes non-zero in a signed mainnet
+    // release). This refuses to start a mainnet node from any testnet/pre-release
+    // build, enforcing "no mainnet before launch" at the binary level.
+    if (chainparams.GetChainType() == ChainType::MAIN &&
+        chainparams.GetConsensus().nFounderAllocation == 0) {
+        return InitError(_("Orenvium mainnet is not launched yet: the founder allocation "
+                           "address has not been finalised in this build. Run with -testnet "
+                           "or -regtest. Mainnet will be enabled only in a signed mainnet "
+                           "release after the founder address and independent audit are in place."));
+    }
+
     // ********************************************************* Step 2: parameter interactions
 
     // also see: InitParameterInteraction()
