@@ -535,6 +535,10 @@ public:
         consensus.nFounderAllocation = 2000000 * COIN;
         consensus.nFounderAllocationHeight = 1;
         consensus.founderScript = ParseHex("0014a84586364bc4e98078f8b5dfe69d922c6c7183d9");
+        // Orenvium: enable RandomX PoW on regtest to exercise the consensus path.
+        consensus.fRandomXPoW = true;
+        consensus.nRandomXEpoch = 2048;
+        consensus.nRandomXLag = 64;
         consensus.BIP34Height = 1; // Always active unless overridden
         consensus.BIP34Hash = uint256();
         consensus.BIP65Height = 1;  // Always active unless overridden

@@ -25,6 +25,10 @@
 #include <node/warnings.h>
 #include <policy/ephemeral_policy.h>
 #include <pow.h>
+#include <arith_uint256.h>
+#include <crypto/randomx_pow.h>
+#include <streams.h>
+#include <cstring>
 #include <rpc/blockchain.h>
 #include <rpc/mining.h>
 #include <rpc/server.h>
@@ -137,9 +141,36 @@ static bool GenerateBlock(ChainstateManager& chainman, CBlock&& block, uint64_t&
     block_out.reset();
     block.hashMerkleRoot = BlockMerkleRoot(block);
 
-    while (max_tries > 0 && block.nNonce < std::numeric_limits<uint32_t>::max() && !CheckProofOfWork(block.GetHash(), block.nBits, chainman.GetConsensus()) && !chainman.m_interrupt) {
-        ++block.nNonce;
-        --max_tries;
+    const Consensus::Params& orvm_cp = chainman.GetConsensus();
+    if (orvm_cp.fRandomXPoW) {
+        // Orenvium RandomX PoW: grind the 80-byte header against RandomX(seed, header).
+        // Seed = hash of the epoch block on the active chain (deterministic).
+        uint256 orvm_seed;
+        {
+            LOCK(cs_main);
+            const CBlockIndex* tip = chainman.ActiveChain().Tip();
+            const int height = (tip ? tip->nHeight : 0) + 1;
+            const int seedHeight = OrvmRandomXSeedHeight(height, orvm_cp.nRandomXEpoch, orvm_cp.nRandomXLag);
+            const CBlockIndex* panc = (tip && seedHeight > 0) ? tip->GetAncestor(seedHeight) : nullptr;
+            orvm_seed = panc ? panc->GetBlockHash() : orvm_cp.hashGenesisBlock;
+        }
+        const auto bnTarget = DeriveTarget(block.nBits, orvm_cp.powLimit);
+        while (max_tries > 0 && block.nNonce < std::numeric_limits<uint32_t>::max() && !chainman.m_interrupt) {
+            DataStream ss;
+            ss << static_cast<const CBlockHeader&>(block);
+            unsigned char h[32];
+            OrvmRandomXVerifyHash(orvm_seed.begin(), 32, reinterpret_cast<const unsigned char*>(ss.data()), ss.size(), h);
+            uint256 ph;
+            std::memcpy(ph.begin(), h, 32);
+            if (bnTarget && UintToArith256(ph) <= *bnTarget) break;
+            ++block.nNonce;
+            --max_tries;
+        }
+    } else {
+        while (max_tries > 0 && block.nNonce < std::numeric_limits<uint32_t>::max() && !CheckProofOfWork(block.GetHash(), block.nBits, chainman.GetConsensus()) && !chainman.m_interrupt) {
+            ++block.nNonce;
+            --max_tries;
+        }
     }
     if (max_tries == 0 || chainman.m_interrupt) {
         return false;

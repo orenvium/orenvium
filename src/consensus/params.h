@@ -79,6 +79,11 @@ struct Params {
     CAmount nFounderAllocation{0};
     int nFounderAllocationHeight{0};
     std::vector<unsigned char> founderScript; //!< required scriptPubKey (serialized) for the founder output
+    /** Orenvium RandomX proof-of-work. When true, SHA-256d PoW is replaced by
+     *  RandomX, verified in ContextualCheckBlockHeader with an epoch seed. */
+    bool fRandomXPoW{false};
+    int nRandomXEpoch{2048};
+    int nRandomXLag{64};
     /**
      * Hashes of blocks that
      * - are known to be consensus valid, and

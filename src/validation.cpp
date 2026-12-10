@@ -39,6 +39,9 @@
 #include <policy/truc_policy.h>
 #include <pow.h>
 #include <primitives/block.h>
+#include <crypto/randomx_pow.h>
+#include <streams.h>
+#include <cstring>
 #include <primitives/transaction.h>
 #include <random.h>
 #include <script/script.h>
@@ -3980,10 +3983,28 @@ void ChainstateManager::ReceivedBlockTransactions(const CBlock& block, CBlockInd
     }
 }
 
+// Orenvium RandomX proof-of-work. Block id = SHA256d(header); PoW =
+// RandomX(seed, header) over the identical 80-byte header. Enforced in
+// ContextualCheckBlockHeader (the seed is derived from chain height).
+static bool CheckRandomXPoW(const CBlockHeader& block, const uint256& seed, unsigned int nBits, const Consensus::Params& params)
+{
+    const auto bnTarget{DeriveTarget(nBits, params.powLimit)};
+    if (!bnTarget) return false;
+    DataStream ss;
+    ss << block;
+    unsigned char h[32];
+    OrvmRandomXVerifyHash(seed.begin(), 32, reinterpret_cast<const unsigned char*>(ss.data()), ss.size(), h);
+    uint256 powhash;
+    std::memcpy(powhash.begin(), h, 32);
+    return UintToArith256(powhash) <= *bnTarget;
+}
+
 static bool CheckBlockHeader(const CBlockHeader& block, BlockValidationState& state, const Consensus::Params& consensusParams, bool fCheckPOW = true)
 {
-    // Check proof of work matches claimed amount
-    if (fCheckPOW && !CheckProofOfWork(block.GetHash(), block.nBits, consensusParams))
+    // Check proof of work matches claimed amount. On RandomX chains the PoW is
+    // enforced in ContextualCheckBlockHeader (it needs the chain-derived seed);
+    // the SHA-256d check is skipped here and is never used as a fallback.
+    if (fCheckPOW && !consensusParams.fRandomXPoW && !CheckProofOfWork(block.GetHash(), block.nBits, consensusParams))
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "high-hash", "proof of work failed");
 
     return true;
@@ -4176,8 +4197,12 @@ std::vector<unsigned char> ChainstateManager::GenerateCoinbaseCommitment(CBlock&
 
 bool HasValidProofOfWork(const std::vector<CBlockHeader>& headers, const Consensus::Params& consensusParams)
 {
+    // Orenvium: on RandomX chains the contextless SHA-256d check is not applicable;
+    // RandomX PoW is enforced in ContextualCheckBlockHeader before a header is stored.
+    // shortcut: P2P headers-presync DoS gating is weaker for RandomX until a
+    // commit-to-seed scheme is added; revisit in the security audit.
     return std::all_of(headers.cbegin(), headers.cend(),
-            [&](const auto& header) { return CheckProofOfWork(header.GetHash(), header.nBits, consensusParams);});
+            [&](const auto& header) { return consensusParams.fRandomXPoW || CheckProofOfWork(header.GetHash(), header.nBits, consensusParams);});
 }
 
 bool IsBlockMutated(const CBlock& block, bool check_witness_root)
@@ -4230,7 +4255,7 @@ arith_uint256 CalculateClaimedHeadersWork(std::span<const CBlockHeader> headers)
  *  in ConnectBlock().
  *  Note that -reindex-chainstate skips the validation that happens here!
  */
-static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidationState& state, BlockManager& blockman, const ChainstateManager& chainman, const CBlockIndex* pindexPrev) EXCLUSIVE_LOCKS_REQUIRED(::cs_main)
+static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidationState& state, BlockManager& blockman, const ChainstateManager& chainman, const CBlockIndex* pindexPrev, bool fCheckPOW = true) EXCLUSIVE_LOCKS_REQUIRED(::cs_main)
 {
     AssertLockHeld(::cs_main);
     assert(pindexPrev != nullptr);
@@ -4240,6 +4265,17 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
     const Consensus::Params& consensusParams = chainman.GetConsensus();
     if (block.nBits != GetNextWorkRequired(pindexPrev, &block, consensusParams))
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-diffbits", "incorrect proof of work");
+
+    // Orenvium: RandomX proof-of-work (the sole PoW authority on RandomX chains).
+    // Skipped when fCheckPOW is false (e.g. miner template validity checks on an
+    // unmined block); enforced on every header accepted into the chain.
+    if (fCheckPOW && consensusParams.fRandomXPoW) {
+        const int seedHeight = OrvmRandomXSeedHeight(nHeight, consensusParams.nRandomXEpoch, consensusParams.nRandomXLag);
+        const CBlockIndex* panc = (seedHeight > 0) ? pindexPrev->GetAncestor(seedHeight) : nullptr;
+        const uint256 seed = panc ? panc->GetBlockHash() : consensusParams.hashGenesisBlock;
+        if (!CheckRandomXPoW(block, seed, block.nBits, consensusParams))
+            return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "high-hash", "RandomX proof of work failed");
+    }
 
     // Check against checkpoints
     if (chainman.m_options.checkpoints_enabled) {
@@ -4698,7 +4734,7 @@ bool TestBlockValidity(BlockValidationState& state,
     indexDummy.phashBlock = &block_hash;
 
     // NOTE: CheckBlockHeader is called by CheckBlock
-    if (!ContextualCheckBlockHeader(block, state, chainstate.m_blockman, chainstate.m_chainman, pindexPrev)) {
+    if (!ContextualCheckBlockHeader(block, state, chainstate.m_blockman, chainstate.m_chainman, pindexPrev, fCheckPOW)) {
         LogError("%s: Consensus::ContextualCheckBlockHeader: %s\n", __func__, state.ToString());
         return false;
     }
