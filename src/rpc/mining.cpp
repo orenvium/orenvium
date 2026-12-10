@@ -720,6 +720,11 @@ static RPCHelpMan getblocktemplate()
                 {RPCResult::Type::NUM, "height", "The height of the next block"},
                 {RPCResult::Type::STR_HEX, "rx_seedhash", /*optional=*/true, "Orenvium: RandomX epoch seed for the next block (RandomX chains only)"},
                 {RPCResult::Type::NUM, "rx_epoch", /*optional=*/true, "Orenvium: RandomX epoch length in blocks (RandomX chains only)"},
+                {RPCResult::Type::OBJ, "founder", /*optional=*/true, "Orenvium: mandatory founder output for this height (consensus-enforced); add as a separate coinbase output",
+                {
+                    {RPCResult::Type::NUM, "value", "founder amount in satoshis"},
+                    {RPCResult::Type::STR_HEX, "scriptPubKey", "required founder scriptPubKey (hex)"},
+                }},
                 {RPCResult::Type::STR_HEX, "signet_challenge", /*optional=*/true, "Only on signet"},
                 {RPCResult::Type::STR_HEX, "default_witness_commitment", /*optional=*/true, "a valid witness commitment for the unmodified block template"},
             }},
@@ -1039,6 +1044,20 @@ static RPCHelpMan getblocktemplate()
         const CBlockIndex* orvm_anc = (orvm_sh > 0) ? pindexPrev->GetAncestor(orvm_sh) : nullptr;
         result.pushKV("rx_seedhash", (orvm_anc ? orvm_anc->GetBlockHash() : consensusParams.hashGenesisBlock).GetHex());
         result.pushKV("rx_epoch", consensusParams.nRandomXEpoch);
+    }
+
+    // Orenvium: expose the mandatory founder output so ANY miner can build the
+    // founder-height block correctly (2,000,000 ORVM to the fixed founder script,
+    // consensus-enforced). The 20 ORVM mining reward stays in coinbasevalue for
+    // whoever finds the block; the founder output is added separately.
+    {
+        const CAmount orvm_founder = GetFounderPayout(pindexPrev->nHeight + 1, consensusParams);
+        if (orvm_founder > 0 && !consensusParams.founderScript.empty()) {
+            UniValue f(UniValue::VOBJ);
+            f.pushKV("value", orvm_founder);
+            f.pushKV("scriptPubKey", HexStr(consensusParams.founderScript));
+            result.pushKV("founder", f);
+        }
     }
 
     if (consensusParams.signet_blocks) {
