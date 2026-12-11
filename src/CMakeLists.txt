@@ -7,6 +7,13 @@ include(AddWindowsResources)
 configure_file(${PROJECT_SOURCE_DIR}/cmake/bitcoin-build-config.h.in bitcoin-build-config.h USE_SOURCE_PERMISSIONS @ONLY)
 include_directories(${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
 
+# Orenvium: enforce a non-executable stack on Linux binaries. The vendored RandomX
+# JIT asm object lacks a .note.GNU-stack section, which would otherwise mark the
+# whole stack executable. Permanent replacement for the local-only CMakeCache fix.
+if(NOT WIN32)
+  add_link_options(-Wl,-z,noexecstack)
+endif()
+
 #=============================
 # Subprojects
 #=============================

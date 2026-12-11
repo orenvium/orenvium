@@ -28,12 +28,22 @@ target_link_libraries(bitcoin_crypto
 )
 
 # Orenvium: RandomX proof-of-work (vendored tevador/RandomX v1.2.1, BSD-3).
-# shortcut: hard-coded local vendor paths; swap for add_subdirectory/find_package
-# when RandomX is vendored into the build tree for release packaging.
-set(ORVM_RANDOMX_DIR "C:/Users/TOP TEK/Orenvium/vendor/RandomX")
+# Override the RandomX checkout with -DORVM_RANDOMX_DIR=/path/to/RandomX.
+# Defaults keep the existing Windows/Linux build trees working from one tracked file.
+if(NOT ORVM_RANDOMX_DIR)
+  if(WIN32)
+    set(ORVM_RANDOMX_DIR "C:/Users/TOP TEK/Orenvium/vendor/RandomX")
+  else()
+    set(ORVM_RANDOMX_DIR "/build/RandomX")
+  endif()
+endif()
 target_sources(bitcoin_crypto PRIVATE randomx_pow.cpp randomx_miner.cpp)
 target_include_directories(bitcoin_crypto PRIVATE "${ORVM_RANDOMX_DIR}/src")
-target_link_libraries(bitcoin_crypto PUBLIC "${ORVM_RANDOMX_DIR}/build/randomx.lib" Advapi32)
+if(WIN32)
+  target_link_libraries(bitcoin_crypto PUBLIC "${ORVM_RANDOMX_DIR}/build/randomx.lib" Advapi32)
+else()
+  target_link_libraries(bitcoin_crypto PUBLIC "${ORVM_RANDOMX_DIR}/build/librandomx.a" pthread)
+endif()
 
 if(HAVE_SSE41)
   target_compile_definitions(bitcoin_crypto PRIVATE ENABLE_SSE41)
