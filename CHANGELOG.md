@@ -5,7 +5,20 @@ UTC. Versioning will follow semantic versioning once mainnet is released.
 
 ## [Unreleased]
 
+### Added
+- `bitcoin-wallet createfounder`: offline command that creates an encrypted
+  descriptor (SQLite) wallet and prints its first receive address with no
+  node/P2P/RPC, for generating the mainnet founder address on an air-gapped
+  machine. The passphrase is read from the console with echo disabled (never
+  from argv), confirmed, and the wallet is encrypted before the address is
+  derived; it reuses Core's `EncryptWallet`/`GetNewDestination` (no new crypto)
+  and is built with `-DBUILD_WALLET_TOOL=ON`.
+
 ### Changed
+- Consensus: the mainnet founder allocation is pinned to the finalized founder
+  address `orvm1q79xcz4z8ulspp4xr5a0ys06chyzuz4yveg6vl6` (2,000,000 ORVM, block-1
+  coinbase only). Genesis (block 0) is unchanged; mainnet remains launch-locked
+  until the independent audit completes — pinning the address does not unlock it.
 - GUI: user-facing strings and the currency unit are rebranded to Orenvium
   (ORVM / mORVM / µORVM / oren). The BIP21 `bitcoin:` URI scheme and all
   Bitcoin Core copyright and license attributions are preserved.
