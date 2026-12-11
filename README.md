@@ -31,14 +31,17 @@ Desktop wallet & one‑click mining
 **Orenvium Core** (`orenvium-qt`) is a desktop wallet with a built‑in **Mining**
 tab: choose your CPU threads, press **Start**, and mine to your own wallet with
 live hashrate, CPU usage, blocks found and rewards. No terminal or Python needed.
-A standalone `orenvium-miner` (solo + pool compatible) is also available.
+Headless miners can mine through the node's RPC (`getblocktemplate` / `submitblock`)
+with `orenviumd`; there is no separate miner binary.
 
 Downloads
 ---------
 
 See [**Releases**](https://github.com/orenvium/orenvium/releases) for Windows and
-Linux packages (clearly labelled testnet). All artifacts ship with `SHA256SUMS`.
-Builds are currently **unsigned** — verify checksums before use.
+Linux packages (clearly labelled testnet); the latest is **v1.0.0-rc3**. Each
+release ships `SHA256SUMS.txt`, an `SBOM.txt`, and `SIGNING.md` (GPG verification
+procedure). Builds are **unsigned** until a maintainer `SHA256SUMS.txt.asc` is
+attached — always verify checksums before use.
 
 Building from source
 --------------------
