@@ -124,6 +124,16 @@ public:
         consensus.nMinimumChainWork = uint256{};
         consensus.defaultAssumeValid = uint256{};
 
+        // Orenvium founder allocation: 2,000,000 ORVM paid once, in the block-1
+        // coinbase only (enforced by validation.cpp GetFounderPayout / ConnectBlock),
+        // to the real offline-generated founder P2WPKH address
+        // orvm1q79xcz4z8ulspp4xr5a0ys06chyzuz4yveg6vl6. No admin mint, no later founder
+        // payout, no hidden allocation; genesis (block 0) is unchanged. Mainnet still
+        // stays launch-locked below until the independent security audit completes.
+        consensus.nFounderAllocation = 2000000 * COIN;
+        consensus.nFounderAllocationHeight = 1;
+        consensus.founderScript = ParseHex("0014f14d815447e7e010d4c3a75e483f58b905c1548c");
+
         /**
          * The message start string is designed to be unlikely to occur in normal data.
          * The characters are rarely used upper ASCII, not valid as UTF-8, and produce
@@ -144,8 +154,9 @@ public:
         // in a deliberate, signed mainnet release.
         m_launch_locked = true;
 
-        // Orenvium independent mainnet genesis (RandomX; see tools/genesis). The
-        // founder allocation stays 0 until the real offline founder address is pinned.
+        // Orenvium independent mainnet genesis (RandomX; see tools/genesis).
+        // Unchanged by the founder pin above — the allocation is a block-1 coinbase
+        // rule, not a genesis output, so hashGenesisBlock below is unaffected.
         genesis = CreateGenesisBlock("Orenvium 2026 Built to Outlast Generations",
             CScript() << "04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38c4f35504e51ec112de5c384df7ba0b8d578a4c702b6bf11d5f"_hex << OP_CHECKSIG,
             1767225600, 0, 0x1f00ffff, 1, 50 * COIN);
