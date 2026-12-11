@@ -7,15 +7,54 @@
 #include <wallet/wallettool.h>
 
 #include <common/args.h>
+#include <key_io.h>
+#include <outputtype.h>
 #include <util/fs.h>
+#include <util/result.h>
 #include <util/translation.h>
 #include <wallet/dump.h>
 #include <wallet/salvage.h>
 #include <wallet/wallet.h>
 #include <wallet/walletutil.h>
 
+#include <iostream>
+#ifdef WIN32
+#include <conio.h>
+#else
+#include <termios.h>
+#include <unistd.h>
+#endif
+
 namespace wallet {
 namespace WalletTool {
+
+// Read a passphrase from the console with echo disabled. Taken from stdin (never
+// from argv), so it is not written to the shell history.
+static SecureString ReadPassphraseNoEcho(const std::string& prompt)
+{
+    tfm::format(std::cout, "%s", prompt);
+    std::cout.flush();
+    SecureString pass;
+#ifdef WIN32
+    int ch;
+    while ((ch = _getch()) != '\r' && ch != '\n' && ch != EOF) {
+        if (ch == '\b' || ch == 127) { if (!pass.empty()) pass.pop_back(); }
+        else pass.push_back(static_cast<char>(ch));
+    }
+#else
+    termios oldt{};
+    const bool have_tty = tcgetattr(STDIN_FILENO, &oldt) == 0;
+    if (have_tty) {
+        termios newt = oldt;
+        newt.c_lflag &= ~ECHO;
+        tcsetattr(STDIN_FILENO, TCSANOW, &newt);
+    }
+    std::getline(std::cin, pass);
+    if (have_tty) tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+#endif
+    tfm::format(std::cout, "\n");
+    return pass;
+}
 
 // The standard wallet deleter function blocks on the validation interface
 // queue, which doesn't exist for the bitcoin-wallet. Define our own
@@ -222,6 +261,57 @@ bool ExecuteWalletToolFunc(const ArgsManager& args, const std::string& command)
             tfm::format(std::cerr, "%s\n", error.original);
         }
         return ret;
+    } else if (command == "createfounder") {
+        if (!args.IsArgSet("-wallet")) {
+            tfm::format(std::cerr, "Wallet name must be provided when creating a new wallet.\n");
+            return false;
+        }
+        DatabaseOptions options;
+        ReadDatabaseArgs(args, options);
+        options.require_create = true;
+        options.create_flags |= WALLET_FLAG_DESCRIPTORS;
+        options.require_format = DatabaseFormat::SQLITE;
+
+        // Read the passphrase from the console (never from argv -> not in shell history),
+        // with echo disabled, and confirm it (a typo here would lock the funds forever).
+        // Done BEFORE creating the wallet, so a mismatch leaves no unencrypted seed on disk.
+        SecureString pass1 = ReadPassphraseNoEcho("Enter a passphrase to encrypt the founder wallet: ");
+        SecureString pass2 = ReadPassphraseNoEcho("Confirm passphrase: ");
+        if (pass1.empty()) {
+            tfm::format(std::cerr, "Empty passphrase; aborting.\n");
+            return false;
+        }
+        if (pass1 != pass2) {
+            tfm::format(std::cerr, "Passphrases do not match; aborting.\n");
+            return false;
+        }
+
+        const std::shared_ptr<CWallet> wallet_instance = MakeWallet(name, path, options);
+        if (!wallet_instance) return false;
+
+        // Encrypt BEFORE deriving the address: encryption regenerates the HD seed,
+        // so the printed address must come from the post-encryption descriptors.
+        if (!wallet_instance->EncryptWallet(pass1)) {
+            tfm::format(std::cerr, "Failed to encrypt wallet.\n");
+            wallet_instance->Close();
+            return false;
+        }
+        if (!wallet_instance->Unlock(pass1)) {
+            tfm::format(std::cerr, "Failed to unlock wallet after encryption.\n");
+            wallet_instance->Close();
+            return false;
+        }
+        util::Result<CTxDestination> dest = wallet_instance->GetNewDestination(OutputType::BECH32, "founder");
+        wallet_instance->Lock();
+        if (!dest) {
+            tfm::format(std::cerr, "Failed to derive address: %s\n", util::ErrorString(dest).original);
+            wallet_instance->Close();
+            return false;
+        }
+        tfm::format(std::cout, "Founder wallet created and ENCRYPTED (descriptors, SQLite).\n");
+        tfm::format(std::cout, "Founder receive address: %s\n", EncodeDestination(*dest));
+        tfm::format(std::cout, "Back up the wallet file now (it is encrypted). Give out ONLY this address.\n");
+        wallet_instance->Close();
     } else {
         tfm::format(std::cerr, "Invalid command: %s\n", command);
         return false;
