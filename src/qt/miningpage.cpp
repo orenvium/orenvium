@@ -39,7 +39,7 @@ MiningPage::MiningPage(const PlatformStyle* platformStyle, QWidget* parent)
 
     m_threads = new QSpinBox(this);
     m_threads->setRange(1, cores);
-    m_threads->setValue(std::max(1, cores - 1));
+    m_threads->setValue(std::max(1, cores / 2)); // conservative default: leave CPU headroom; user can raise
     m_threads->setSuffix(tr(" of %1 cores").arg(cores));
 
     m_startStop = new QPushButton(tr("Start mining"), this);

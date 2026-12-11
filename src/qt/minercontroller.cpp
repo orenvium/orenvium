@@ -61,22 +61,13 @@ static CScript ScriptFromHex(const std::string& hex)
 
 void MinerController::run(int threads)
 {
-    // One mining address (and its scriptPubKey) reused for the whole session.
+    // Mine to a fresh wallet address for each new block (falls back to the last
+    // good address if the wallet cannot supply a new one mid-session). Wallet RPCs
+    // are directed at the selected wallet so multi-wallet setups pay the right one.
+    const std::string walletName = m_model ? m_model->getWalletName().toStdString() : "";
     CScript minerScript;
-    try {
-        UniValue noargs(UniValue::VARR);
-        UniValue addr = m_node->executeRpc("getnewaddress", noargs, "");
-        UniValue aiParams(UniValue::VARR);
-        aiParams.push_back(addr.get_str());
-        UniValue ai = m_node->executeRpc("getaddressinfo", aiParams, "");
-        minerScript = ScriptFromHex(ai.find_value("scriptPubKey").get_str());
-    } catch (const std::exception& e) {
-        Q_EMIT info(tr("Could not obtain a mining address from the wallet: %1").arg(e.what()));
-        m_running = false; Q_EMIT runningChanged(false); Q_EMIT statusChanged(tr("Stopped")); return;
-    } catch (...) {
-        Q_EMIT info(tr("Could not obtain a mining address from the wallet."));
-        m_running = false; Q_EMIT runningChanged(false); Q_EMIT statusChanged(tr("Stopped")); return;
-    }
+    bool haveAddr = false;
+    std::string lastSeedHex;
 
     uint32_t extranonce = 0;
     while (!m_stop.load()) {
@@ -92,8 +83,24 @@ void MinerController::run(int threads)
             std::this_thread::sleep_for(std::chrono::seconds(2));
             continue;
         } catch (...) {
+            Q_EMIT info(tr("getblocktemplate failed (unknown error); retrying…"));
             std::this_thread::sleep_for(std::chrono::seconds(2));
             continue;
+        }
+
+        // Fresh mining address for this block (keep the last one on failure).
+        try {
+            UniValue noargs(UniValue::VARR);
+            UniValue addr = m_node->executeRpc("getnewaddress", noargs, walletName);
+            UniValue aiParams(UniValue::VARR);
+            aiParams.push_back(addr.get_str());
+            UniValue ai = m_node->executeRpc("getaddressinfo", aiParams, walletName);
+            minerScript = ScriptFromHex(ai.find_value("scriptPubKey").get_str());
+            haveAddr = true;
+        } catch (const std::exception& e) {
+            if (!haveAddr) { Q_EMIT info(tr("Could not obtain a mining address from the wallet: %1").arg(e.what())); break; }
+        } catch (...) {
+            if (!haveAddr) { Q_EMIT info(tr("Could not obtain a mining address from the wallet.")); break; }
         }
 
         const int height = tmpl.find_value("height").getInt<int>();
@@ -154,10 +161,15 @@ void MinerController::run(int threads)
             for (int i = 0; i < 32; ++i) target_be[i] = tu.begin()[31 - i];
         }
 
-        Q_EMIT statusChanged(tr("Preparing RandomX dataset (uses ~2.3 GB RAM)…"));
-        if (!m_miner->SetSeed(seed.begin(), 32, threads)) {
-            Q_EMIT info(tr("Failed to build the RandomX dataset (not enough memory?)."));
-            break;
+        // Rebuild the RandomX dataset only when the epoch seed actually changes;
+        // otherwise reuse it (no per-block rebuild, so hashrate does not drop to 0).
+        if (rxseed != lastSeedHex) {
+            Q_EMIT statusChanged(tr("Preparing RandomX dataset (uses ~2.3 GB RAM)…"));
+            if (!m_miner->SetSeed(seed.begin(), 32, threads)) {
+                Q_EMIT info(tr("Failed to build the RandomX dataset (not enough memory?)."));
+                break;
+            }
+            lastSeedHex = rxseed;
         }
 
         DataStream ss;
@@ -189,6 +201,7 @@ void MinerController::run(int threads)
         } catch (const std::exception& e) {
             Q_EMIT info(tr("submitblock failed: %1").arg(e.what()));
         } catch (...) {
+            Q_EMIT info(tr("submitblock failed (unknown error)."));
         }
     }
 

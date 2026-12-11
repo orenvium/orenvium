@@ -170,7 +170,7 @@ public:
         // service bits we want, but we should get them updated to support all service bits wanted by any
         // release ASAP to avoid it where possible.
         vSeeds.clear();
-        vSeeds.emplace_back("seed.orenvium.org."); // Orenvium DNS seed (bootstrap node)
+        vSeeds.emplace_back("seed.orenvium.com."); // Orenvium DNS seed (bootstrap node)
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,0x37);
         base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,0x3c);
@@ -264,7 +264,7 @@ public:
 
         vFixedSeeds.clear();
         vSeeds.clear();
-        vSeeds.emplace_back("testnet-seed.orenvium.org."); // Orenvium testnet DNS seed
+        vSeeds.emplace_back("testnet-seed.orenvium.com."); // Orenvium testnet DNS seed
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,111);
         base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,196);
@@ -356,7 +356,7 @@ public:
 
         vFixedSeeds.clear();
         vSeeds.clear();
-        vSeeds.emplace_back("testnet4-seed.orenvium.org."); // Orenvium testnet4 DNS seed
+        vSeeds.emplace_back("testnet4-seed.orenvium.com."); // Orenvium testnet4 DNS seed
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,111);
         base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,196);

@@ -24,6 +24,21 @@ UTC. Versioning will follow semantic versioning once mainnet is released.
   Bitcoin Core copyright and license attributions are preserved.
 - Documentation: added `LICENSE`, `CHANGELOG.md`, and Orenvium-specific
   `SECURITY.md` and `CONTRIBUTING.md`.
+- GUI miner: mine to a fresh address per block (multi-wallet aware); the RandomX
+  dataset is rebuilt only when the epoch seed changes (fixes the repeated
+  "Preparing dataset" message and periodic 0 H/s dips); previously-silent
+  `getblocktemplate`/`submitblock` errors are surfaced to the user; conservative
+  default thread count (cores/2).
+- GUI: Turkish translation of the mining page and miner messages (MiningPage +
+  MinerController); English and Turkish both ship.
+- Build: platform-aware RandomX linking via CMake, overridable with
+  `-DORVM_RANDOMX_DIR`; one tracked config builds Windows and Linux. Linux
+  binaries are hardened with a non-executable stack (permanent `noexecstack`).
+- Network: DNS seeds use the project domain `orenvium.com` (`seed.`,
+  `testnet-seed.`, `testnet4-seed.`), DNS-only (not proxied).
+- Distribution: reproducible Windows x64 and Linux x86_64 packages from a single
+  source commit, with `SHA256SUMS.txt`, `SBOM.txt`, `SIGNING.md`, and release
+  notes. Published as release candidates (rc1 → rc3); mainnet stays launch-locked.
 
 ## [0.1.0-testnet] — 2026-12-10
 
