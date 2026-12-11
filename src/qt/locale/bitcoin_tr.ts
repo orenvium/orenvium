@@ -4192,4 +4192,114 @@ Cüzdan yedeği geri yüklenemiyor.</translation>
         <translation type="unfinished">Ayarlar dosyası yazılamadı</translation>
     </message>
 </context>
+<context>
+    <name>MiningPage</name>
+    <message>
+        <source>RandomX Mining</source>
+        <translation>RandomX Madenciliği</translation>
+    </message>
+    <message>
+        <source>Mine ORVM with your CPU. Mining builds a ~2.3 GB RandomX dataset in RAM, then pays block rewards to a fresh address in this wallet. This is pre-release software running on a test network — coins have no value.</source>
+        <translation>CPU'nuzla ORVM madenciliği yapın. Madencilik RAM'de ~2,3 GB'lık bir RandomX veri kümesi oluşturur, ardından blok ödüllerini bu cüzdandaki yeni bir adrese öder. Bu, bir test ağında çalışan ön-sürüm yazılımdır — coin'lerin değeri yoktur.</translation>
+    </message>
+    <message>
+        <source> of %1 cores</source>
+        <translation> / %1 çekirdek</translation>
+    </message>
+    <message>
+        <source>Start mining</source>
+        <translation>Madenciliği başlat</translation>
+    </message>
+    <message>
+        <source>Threads:</source>
+        <translation>İş parçacığı:</translation>
+    </message>
+    <message>
+        <source>Idle</source>
+        <translation>Boşta</translation>
+    </message>
+    <message>
+        <source>Status:</source>
+        <translation>Durum:</translation>
+    </message>
+    <message>
+        <source>Hashrate:</source>
+        <translation>Hash hızı:</translation>
+    </message>
+    <message>
+        <source>CPU usage:</source>
+        <translation>CPU kullanımı:</translation>
+    </message>
+    <message>
+        <source>Blocks found:</source>
+        <translation>Bulunan bloklar:</translation>
+    </message>
+    <message>
+        <source>Mining rewards:</source>
+        <translation>Madencilik ödülleri:</translation>
+    </message>
+    <message>
+        <source>Live statistics</source>
+        <translation>Canlı istatistikler</translation>
+    </message>
+    <message>
+        <source>Activity log:</source>
+        <translation>Etkinlik günlüğü:</translation>
+    </message>
+    <message>
+        <source>Stopping…</source>
+        <translation>Durduruluyor…</translation>
+    </message>
+    <message>
+        <source>Stop mining</source>
+        <translation>Madenciliği durdur</translation>
+    </message>
+</context>
+<context>
+    <name>MinerController</name>
+    <message>
+        <source>getblocktemplate failed: %1</source>
+        <translation>getblocktemplate başarısız: %1</translation>
+    </message>
+    <message>
+        <source>getblocktemplate failed (unknown error); retrying…</source>
+        <translation>getblocktemplate başarısız (bilinmeyen hata); yeniden deneniyor…</translation>
+    </message>
+    <message>
+        <source>Could not obtain a mining address from the wallet: %1</source>
+        <translation>Cüzdandan madencilik adresi alınamadı: %1</translation>
+    </message>
+    <message>
+        <source>Could not obtain a mining address from the wallet.</source>
+        <translation>Cüzdandan madencilik adresi alınamadı.</translation>
+    </message>
+    <message>
+        <source>Preparing RandomX dataset (uses ~2.3 GB RAM)…</source>
+        <translation>RandomX veri kümesi hazırlanıyor (~2,3 GB RAM kullanır)…</translation>
+    </message>
+    <message>
+        <source>Failed to build the RandomX dataset (not enough memory?).</source>
+        <translation>RandomX veri kümesi oluşturulamadı (yeterli bellek yok mu?).</translation>
+    </message>
+    <message>
+        <source>Mining block %1…</source>
+        <translation>Blok %1 çıkarılıyor…</translation>
+    </message>
+    <message>
+        <source>Block %1 accepted (reward %2 ORVM).</source>
+        <translation>Blok %1 kabul edildi (ödül %2 ORVM).</translation>
+    </message>
+    <message>
+        <source>submitblock rejected: %1</source>
+        <translation>submitblock reddedildi: %1</translation>
+    </message>
+    <message>
+        <source>submitblock failed: %1</source>
+        <translation>submitblock başarısız: %1</translation>
+    </message>
+    <message>
+        <source>submitblock failed (unknown error).</source>
+        <translation>submitblock başarısız (bilinmeyen hata).</translation>
+    </message>
+</context>
 </TS>
