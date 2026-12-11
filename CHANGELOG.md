@@ -20,8 +20,9 @@ UTC. Versioning will follow semantic versioning once mainnet is released.
   coinbase only). Genesis (block 0) is unchanged; mainnet remains launch-locked
   until the independent audit completes — pinning the address does not unlock it.
 - GUI: user-facing strings and the currency unit are rebranded to Orenvium
-  (ORVM / mORVM / µORVM / oren). The BIP21 `bitcoin:` URI scheme and all
-  Bitcoin Core copyright and license attributions are preserved.
+  (ORVM / mORVM / µORVM / oren). The BIP21 payment URI scheme is now `orenvium:` (replacing `bitcoin:`),
+  matching the independent chain. All Bitcoin Core copyright and license
+  attributions are preserved.
 - Documentation: added `LICENSE`, `CHANGELOG.md`, and Orenvium-specific
   `SECURITY.md` and `CONTRIBUTING.md`.
 - GUI miner: mine to a fresh address per block (multi-wallet aware); the RandomX
