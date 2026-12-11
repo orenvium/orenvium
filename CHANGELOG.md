@@ -21,7 +21,7 @@ UTC. Versioning will follow semantic versioning once mainnet is released.
   until the independent audit completes — pinning the address does not unlock it.
 - GUI: user-facing strings and the currency unit are rebranded to Orenvium
   (ORVM / mORVM / µORVM / oren). The BIP21 payment URI scheme is now `orenvium:` (replacing `bitcoin:`),
-  matching the independent chain. All Bitcoin Core copyright and license
+  matching the independent chain, and registered at the OS level (Windows installer URL protocol, macOS URL type). All Bitcoin Core copyright and license
   attributions are preserved.
 - Documentation: added `LICENSE`, `CHANGELOG.md`, and Orenvium-specific
   `SECURITY.md` and `CONTRIBUTING.md`.
@@ -39,7 +39,7 @@ UTC. Versioning will follow semantic versioning once mainnet is released.
   `testnet-seed.`, `testnet4-seed.`), DNS-only (not proxied).
 - Distribution: reproducible Windows x64 and Linux x86_64 packages from a single
   source commit, with `SHA256SUMS.txt`, `SBOM.txt`, `SIGNING.md`, and release
-  notes. Published as release candidates (rc1 → rc3); mainnet stays launch-locked.
+  notes. Published as release candidates (rc1 → rc4); mainnet stays launch-locked.
 
 ## [0.1.0-testnet] — 2026-12-10
 

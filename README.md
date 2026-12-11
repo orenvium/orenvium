@@ -38,7 +38,7 @@ Downloads
 ---------
 
 See [**Releases**](https://github.com/orenvium/orenvium/releases) for Windows and
-Linux packages (clearly labelled testnet); the latest is **v1.0.0-rc3**. Each
+Linux packages (clearly labelled testnet); the latest is **v1.0.0-rc4**. Each
 release ships `SHA256SUMS.txt`, an `SBOM.txt`, and `SIGNING.md` (GPG verification
 procedure). Builds are **unsigned** until a maintainer `SHA256SUMS.txt.asc` is
 attached — always verify checksums before use.
