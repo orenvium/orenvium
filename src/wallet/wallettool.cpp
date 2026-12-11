@@ -28,32 +28,54 @@
 namespace wallet {
 namespace WalletTool {
 
-// Read a passphrase from the console with echo disabled. Taken from stdin (never
-// from argv), so it is not written to the shell history.
-static SecureString ReadPassphraseNoEcho(const std::string& prompt)
+// Read a passphrase from the console with echo disabled, into `out`. Taken from
+// stdin (never from argv) so it never enters the shell history. Returns false if
+// the user cancels (Ctrl+C/Esc/EOF) or if echo cannot be disabled on an
+// interactive terminal (in which case we refuse rather than read it in the clear).
+static bool ReadPassphraseNoEcho(const std::string& prompt, SecureString& out)
 {
     tfm::format(std::cout, "%s", prompt);
     std::cout.flush();
-    SecureString pass;
+    out.clear();
 #ifdef WIN32
     int ch;
-    while ((ch = _getch()) != '\r' && ch != '\n' && ch != EOF) {
-        if (ch == '\b' || ch == 127) { if (!pass.empty()) pass.pop_back(); }
-        else pass.push_back(static_cast<char>(ch));
+    while ((ch = _getch()) != '\r' && ch != '\n') {
+        if (ch == EOF || ch == 3 || ch == 27) { // EOF / Ctrl+C / Esc -> cancel
+            tfm::format(std::cout, "\n");
+            return false;
+        }
+        if (ch == 0 || ch == 0xE0) { // function/arrow key: discard its scancode and ignore
+            _getch();
+            continue;
+        }
+        if (ch == '\b' || ch == 127) { if (!out.empty()) out.pop_back(); continue; }
+        out.push_back(static_cast<char>(ch));
     }
-#else
-    termios oldt{};
-    const bool have_tty = tcgetattr(STDIN_FILENO, &oldt) == 0;
-    if (have_tty) {
-        termios newt = oldt;
-        newt.c_lflag &= ~ECHO;
-        tcsetattr(STDIN_FILENO, TCSANOW, &newt);
-    }
-    std::getline(std::cin, pass);
-    if (have_tty) tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
-#endif
     tfm::format(std::cout, "\n");
-    return pass;
+    return true;
+#else
+    const bool tty = isatty(STDIN_FILENO) != 0;
+    termios oldt{};
+    if (tty) {
+        // Interactive terminal: echo MUST be disabled, else refuse.
+        if (tcgetattr(STDIN_FILENO, &oldt) != 0) {
+            tfm::format(std::cerr, "\nCannot access the terminal to disable echo; aborting.\n");
+            return false;
+        }
+        termios newt = oldt;
+        newt.c_lflag &= ~(tcflag_t)ECHO;
+        if (tcsetattr(STDIN_FILENO, TCSANOW, &newt) != 0) {
+            tfm::format(std::cerr, "\nCannot disable terminal echo; aborting.\n");
+            return false;
+        }
+    }
+    // On a non-tty (pipe/file) there is no terminal echo to leak.
+    std::getline(std::cin, out);
+    const bool ok = !std::cin.fail();
+    if (tty) tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+    tfm::format(std::cout, "\n");
+    return ok; // EOF with no input -> cancel
+#endif
 }
 
 // The standard wallet deleter function blocks on the validation interface
@@ -274,9 +296,13 @@ bool ExecuteWalletToolFunc(const ArgsManager& args, const std::string& command)
 
         // Read the passphrase from the console (never from argv -> not in shell history),
         // with echo disabled, and confirm it (a typo here would lock the funds forever).
-        // Done BEFORE creating the wallet, so a mismatch leaves no unencrypted seed on disk.
-        SecureString pass1 = ReadPassphraseNoEcho("Enter a passphrase to encrypt the founder wallet: ");
-        SecureString pass2 = ReadPassphraseNoEcho("Confirm passphrase: ");
+        // Done BEFORE creating the wallet, so a cancel/mismatch leaves no wallet on disk.
+        SecureString pass1, pass2;
+        if (!ReadPassphraseNoEcho("Enter a passphrase to encrypt the founder wallet: ", pass1) ||
+            !ReadPassphraseNoEcho("Confirm passphrase: ", pass2)) {
+            tfm::format(std::cerr, "Passphrase entry cancelled; aborting.\n");
+            return false;
+        }
         if (pass1.empty()) {
             tfm::format(std::cerr, "Empty passphrase; aborting.\n");
             return false;
@@ -286,32 +312,43 @@ bool ExecuteWalletToolFunc(const ArgsManager& args, const std::string& command)
             return false;
         }
 
+        // MakeWallet with require_create REFUSES if the wallet already exists, so a
+        // non-null instance here is always one we just created -> safe to delete on
+        // failure, and existing wallets are never touched.
         const std::shared_ptr<CWallet> wallet_instance = MakeWallet(name, path, options);
         if (!wallet_instance) return false;
+
+        // On any failure after creation: close and delete the just-created wallet, so
+        // an unencrypted or half-set-up founder wallet can never be left usable.
+        const auto fail = [&](const std::string& msg) -> bool {
+            tfm::format(std::cerr, "%s\n", msg);
+            wallet_instance->Close();
+            try { fs::remove_all(path); } catch (const std::exception&) {}
+            return false;
+        };
 
         // Encrypt BEFORE deriving the address: encryption regenerates the HD seed,
         // so the printed address must come from the post-encryption descriptors.
         if (!wallet_instance->EncryptWallet(pass1)) {
-            tfm::format(std::cerr, "Failed to encrypt wallet.\n");
-            wallet_instance->Close();
-            return false;
+            return fail("Failed to encrypt wallet; the unencrypted wallet has been removed.");
         }
         if (!wallet_instance->Unlock(pass1)) {
-            tfm::format(std::cerr, "Failed to unlock wallet after encryption.\n");
-            wallet_instance->Close();
-            return false;
+            return fail("Failed to unlock wallet after encryption; wallet removed.");
         }
         util::Result<CTxDestination> dest = wallet_instance->GetNewDestination(OutputType::BECH32, "founder");
-        wallet_instance->Lock();
         if (!dest) {
-            tfm::format(std::cerr, "Failed to derive address: %s\n", util::ErrorString(dest).original);
-            wallet_instance->Close();
-            return false;
+            return fail("Failed to derive the founder address; wallet removed: " + util::ErrorString(dest).original);
         }
-        tfm::format(std::cout, "Founder wallet created and ENCRYPTED (descriptors, SQLite).\n");
-        tfm::format(std::cout, "Founder receive address: %s\n", EncodeDestination(*dest));
-        tfm::format(std::cout, "Back up the wallet file now (it is encrypted). Give out ONLY this address.\n");
+        const std::string address = EncodeDestination(*dest);
+
+        // Fully lock, flush and close the wallet BEFORE declaring success, so success
+        // is reported only once the encrypted wallet is safely persisted.
+        wallet_instance->Lock();
         wallet_instance->Close();
+
+        tfm::format(std::cout, "Founder wallet created and ENCRYPTED (descriptors, SQLite).\n");
+        tfm::format(std::cout, "Founder receive address: %s\n", address);
+        tfm::format(std::cout, "Back up the wallet file now (it is encrypted). Give out ONLY this address.\n");
     } else {
         tfm::format(std::cerr, "Invalid command: %s\n", command);
         return false;
